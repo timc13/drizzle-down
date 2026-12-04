@@ -1,0 +1,1 @@
+ALTER TABLE "teams" RENAME TO "groups";

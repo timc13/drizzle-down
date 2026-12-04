@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "897eb381-512a-4096-86f5-2f6d76c6725a",
+  "prevIds": [
+    "ee40b810-d917-4d24-803f-cdc1901d34f1",
+    "4585dfde-f7ca-4f1f-ad43-92ad35210f45"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "bio"
+      ],
+      "writes": [
+        "s|col|public.users.bio",
+        "n|col|public.users.bio",
+        "e|col|public.users.bio"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "bio",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

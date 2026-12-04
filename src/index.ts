@@ -5,13 +5,19 @@ export { status } from "./commands/status";
 export { rollback } from "./commands/rollback";
 export { repair } from "./commands/repair";
 
-export { diffSnapshots, type DiffResult } from "./diff";
-export { emptySnapshot, type Snapshot, type TableDef } from "./snapshot";
+export {
+  generateDown,
+  loadSnapshots,
+  type DownResult,
+  type SchemaState,
+  type SnapshotFile,
+} from "./down";
 export { resolveDrizzleDir, createPool } from "./config";
 export {
-  readJournal,
-  findSnapshotFile,
+  readMigrations,
+  findMigration,
   BREAKPOINT,
-  type Journal,
-  type JournalEntry,
-} from "./journal";
+  MigrationsError,
+  type Migration,
+} from "./migrations";
+export { readTracking, matchTracking, type Tracking, type TrackingRow } from "./tracking";

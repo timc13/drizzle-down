@@ -1,0 +1,39 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "abebe0b3-2833-472f-ac77-0da9e9ef87ac",
+  "prevIds": [
+    "e663e402-14a9-420e-9fd8-dccdcbf23d95"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "teams",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.teams.name",
+        "n|col|public.teams.name",
+        "s|col|public.teams.title",
+        "n|col|public.teams.title"
+      ],
+      "reads": [
+        "n|tbl|public.teams",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"teams\",\"name\"]",
+      "set": {
+        "name": "title"
+      }
+    }
+  ]
+}

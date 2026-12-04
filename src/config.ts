@@ -55,5 +55,6 @@ export function createPool(): import("pg").Pool {
   return new Pool({ connectionString: url, ...(ssl ? { ssl } : {}) });
 }
 
-export const MIGRATIONS_TABLE = '"drizzle"."__drizzle_migrations"';
-export const UNDEFINED_TABLE = "42P01";
+export const MIGRATIONS_SCHEMA = "drizzle";
+export const MIGRATIONS_TABLE_NAME = "__drizzle_migrations";
+export const MIGRATIONS_TABLE = `"${MIGRATIONS_SCHEMA}"."${MIGRATIONS_TABLE_NAME}"`;

@@ -1,89 +1,73 @@
 import * as fs from "fs";
 import * as path from "path";
 
-import { diffSnapshots } from "../diff";
+import { generateDown, loadSnapshots } from "../down";
 import {
-  BREAKPOINT,
-  findSnapshotFile,
-  readJSON,
-  readJournal,
-} from "../journal";
-import { emptySnapshot, type Snapshot } from "../snapshot";
+  adoptLegacyDownFiles,
+  findMigration,
+  formatDownFile,
+  readMigrations,
+} from "../migrations";
 
-export function generate(drizzleDir: string, argv: string[]): void {
-  let targetIdx: number | null = null;
+export async function generate(drizzleDir: string, argv: string[]): Promise<void> {
   const idxFlagPos = argv.indexOf("--idx");
-  if (idxFlagPos !== -1 && argv[idxFlagPos + 1]) {
-    targetIdx = parseInt(argv[idxFlagPos + 1], 10);
+  const targetRef = idxFlagPos !== -1 ? argv[idxFlagPos + 1] : undefined;
+
+  const migrations = readMigrations(drizzleDir);
+  console.log(`Found ${migrations.length} migrations in ${path.relative(process.cwd(), drizzleDir) || "."}\n`);
+
+  const { moved, leftover } = adoptLegacyDownFiles(drizzleDir, migrations);
+  for (const [from, to] of moved) console.log(`Moved ${from} -> ${to}`);
+  for (const file of leftover) {
+    console.log(`WARNING: ${file} matches no migration folder. Move it to <migration>/down.sql by hand.`);
   }
+  if (moved.length + leftover.length > 0) console.log("");
 
-  const journal = readJournal(drizzleDir);
-  console.log(`Found ${journal.entries.length} migrations in journal\n`);
-
-  const entries =
-    targetIdx !== null
-      ? journal.entries.filter((e) => e.idx === targetIdx)
-      : journal.entries;
-
+  const entries = targetRef !== undefined ? [findMigration(migrations, targetRef)] : migrations;
   if (entries.length === 0) {
     console.log("No migrations to process.");
     return;
   }
 
+  const files = loadSnapshots(migrations);
   let generated = 0;
   let skipped = 0;
+  let failed = 0;
 
-  for (const entry of entries) {
-    const downPath = path.join(drizzleDir, `${entry.tag}.down.sql`);
-
+  for (const m of entries) {
     // Never silently overwrite a hand-edited down file. Target it with --idx
     // if you really want it regenerated.
-    if (targetIdx === null && fs.existsSync(downPath)) {
+    if (targetRef === undefined && fs.existsSync(m.downPath)) {
       skipped++;
       continue;
     }
 
-    console.log(`Generating down.sql for ${entry.tag} (idx: ${entry.idx})...`);
+    console.log(`Generating down.sql for ${m.name} (idx: ${m.index})...`);
 
-    const currentPath = findSnapshotFile(drizzleDir, entry.tag);
-    if (!currentPath) {
-      console.log(`  ERROR: snapshot not found for idx ${entry.idx}`);
+    let result;
+    try {
+      result = await generateDown(migrations, m, files);
+    } catch (err) {
+      console.log(`  ERROR: ${(err as Error).message.split("\n").join("\n  ")}`);
+      failed++;
       continue;
     }
-    const current = readJSON<Snapshot>(currentPath);
 
-    let previous: Snapshot;
-    if (entry.idx === 0) {
-      previous = emptySnapshot();
-    } else {
-      const prevEntry = journal.entries.find((e) => e.idx === entry.idx - 1);
-      if (!prevEntry) {
-        console.log(`  ERROR: journal entry ${entry.idx - 1} not found`);
-        continue;
-      }
-      const prevPath = findSnapshotFile(drizzleDir, prevEntry.tag);
-      if (!prevPath) {
-        console.log(`  ERROR: snapshot not found for tag ${prevEntry.tag}`);
-        continue;
-      }
-      previous = readJSON<Snapshot>(prevPath);
-    }
+    for (const w of result.warnings) console.log(`  WARNING: ${w}`);
 
-    const { statements, warnings } = diffSnapshots(current, previous);
-    for (const w of warnings) console.log(`  WARNING: ${w}`);
-
-    if (statements.length === 0) {
-      console.log("  No changes detected, skipping");
+    if (result.statements.length === 0) {
+      console.log("  No schema changes in this migration, skipping");
       skipped++;
       continue;
     }
 
-    fs.writeFileSync(downPath, statements.join(`;${BREAKPOINT}\n`) + ";\n");
+    fs.writeFileSync(m.downPath, formatDownFile(result.statements));
     console.log(
-      `  Written: ${path.relative(process.cwd(), downPath)} (${statements.length} statements)`,
+      `  Written: ${path.relative(process.cwd(), m.downPath)} (${result.statements.length} statements)`,
     );
     generated++;
   }
 
-  console.log(`\nDone. Generated: ${generated}, Skipped: ${skipped}`);
+  console.log(`\nDone. Generated: ${generated}, Skipped: ${skipped}${failed ? `, Failed: ${failed}` : ""}`);
+  if (failed > 0) process.exitCode = 1;
 }
